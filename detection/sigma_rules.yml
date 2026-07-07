@@ -1,0 +1,167 @@
+title: Purple-Team Canary Registry Key Write (T1547.001)
+id: pt-2026-007-canary-registry
+status: experimental
+description: Detects the purple-team canary registry key being written. 100% exercise traffic.
+author: PT-2026-007
+date: 2026/07/04
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|endswith:
+      - '\SOFTWARE\PurpleTeam\Canary'
+      - '\SOFTWARE\PurpleTeam\Defender_Disabled'
+      - '\SOFTWARE\PurpleTeam\Exercise_Active'
+  condition: selection
+fields:
+  - EventType
+  - TargetObject
+  - Details
+falsepositives:
+  - None. If you see this, it is the exercise (or a real attacker reading the docs).
+level: high
+tags:
+  - attack.persistence
+  - attack.t1547.001
+---
+title: Purple-Team Canary File Write (T1113)
+id: pt-2026-007-canary-file
+status: experimental
+description: Detects the purple-team canary file being written. 100% exercise traffic.
+author: PT-2026-007
+date: 2026/07/04
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|contains:
+      - 'purple-team-canary'
+      - '\PurpleTeam\canary-'
+  condition: selection
+fields:
+  - TargetFilename
+  - Image
+  - CreationUtcTime
+falsepositives:
+  - None.
+level: high
+tags:
+  - attack.collection
+  - attack.t1113
+---
+title: Purple-Team Canary Exfil Domain (T1567.002)
+id: pt-2026-007-canary-domain
+status: experimental
+description: Detects outbound network to the purple-team canary exfil domain.
+author: PT-2026-007
+date: 2026/07/04
+logsource:
+  product: zeek
+  service: http
+detection:
+  selection:
+    hostname|endswith:
+      - 'purple-team-canary-2026.s3.amazonaws.com'
+      - 'purple-team-canary-c2.example.com'
+  condition: selection
+fields:
+  - id.orig_h
+  - id.resp_h
+  - host
+  - uri
+falsepositives:
+  - None.
+level: high
+tags:
+  - attack.exfiltration
+  - attack.t1567.002
+---
+title: Purple-Team Canary User Agent
+id: pt-2026-007-canary-ua
+status: experimental
+description: Detects the purple-team canary User-Agent in HTTP traffic.
+author: PT-2026-007
+date: 2026/07/04
+logsource:
+  product: zeek
+  service: http
+detection:
+  selection:
+    user_agent|contains: 'PurpleTeam-Canary-Exercise/1.0'
+  condition: selection
+fields:
+  - id.orig_h
+  - host
+  - uri
+  - user_agent
+falsepositives:
+  - None.
+level: high
+tags:
+  - attack.command_and_control
+  - attack.t1071.001
+---
+title: LSASS Access from Non-EDR Process (T1003.001)
+id: pt-2026-007-lsass-non-edr
+status: experimental
+description: Generic LSASS access rule, non-canary variant. The red team will attempt this with comsvcs.dll MiniDump. EDR must catch it in <60 sec.
+author: PT-2026-007
+date: 2026/07/04
+logsource:
+  product: windows
+  category: process_access
+detection:
+  selection:
+    TargetImage|endswith: '\lsass.exe'
+    GrantedAccess|contains:
+      - '0x1010'
+      - '0x1410'
+      - '0x1438'
+  filter_known_good:
+    SourceImage|endswith:
+      - '\MsMpEng.exe'
+      - '\CylanceSvc.exe'
+      - '\cb.exe'
+      - '\SentinelAgent.exe'
+  condition: selection and not filter_known_good
+fields:
+  - SourceImage
+  - TargetImage
+  - GrantedAccess
+  - CallTrace
+falsepositives:
+  - Some legitimate credential readers (AD connectors). Tune per environment.
+level: high
+tags:
+  - attack.credential_access
+  - attack.t1003.001
+---
+title: Purple-Team Exercise Kill-Switch Change
+id: pt-2026-007-killswitch
+status: experimental
+description: Operational alert: someone paused or aborted the purple-team exercise.
+author: PT-2026-007
+date: 2026/07/04
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|endswith: '\SOFTWARE\PurpleTeam\Exercise_Active'
+    Details|contains:
+      - 'PAUSED'
+      - 'ABORTED'
+  condition: selection
+fields:
+  - EventType
+  - TargetObject
+  - Details
+  - SubjectUserName
+falsepositives:
+  - None. This is the IR kill switch.
+level: informational
+tags:
+  - attack.defense_evasion
+  - attack.t1562.001

@@ -1,0 +1,35 @@
+-- PT-2026-007 SPL Queries
+-- Index these from Sysmon + EDR + Zeek
+
+-- 1. Every purple-team canary IOC that fired (the "did the exercise run?" query)
+index=endpoint ("purple-team-canary" OR "PurpleTeam" OR "PT-Exercise")
+| stats count by EventType, TargetObject, TargetFilename, hostname, Image
+| sort -count
+
+-- 2. T1113 (Screen capture) — the trophy-shot detection
+index=endpoint TargetFilename="*purple-team-canary*" OR TargetFilename="*\\PurpleTeam\\canary-screen-capture.png"
+| table _time, hostname, Image, TargetFilename, User
+| sort -_time
+
+-- 3. T1547.001 (Run-key persistence) — canary reg write
+index=endpoint EventCode=13 TargetObject="*\\SOFTWARE\\PurpleTeam\\*"
+| table _time, hostname, TargetObject, Details, User
+
+-- 4. T1003.001 (LSASS access) — the high-fidelity one
+index=endpoint EventCode=10 TargetImage="*\\lsass.exe" GrantedAccess IN ("0x1010","0x1410","0x1438","0x1439")
+| stats count by SourceImage, GrantedAccess, hostname
+| sort -count
+
+-- 5. T1567.002 (Exfil to canary S3)
+index=network host="*purple-team-canary*"
+| stats sum(bytes_out) as total_bytes by src_ip, host
+| sort -total_bytes
+
+-- 6. Kill-switch events (operational)
+index=endpoint TargetObject="*\\SOFTWARE\\PurpleTeam\\Exercise_Active"
+| table _time, hostname, Details, User
+| sort -_time
+
+-- 7. T1021.002 (Lateral SMB) — 4624 type 3 correlation
+index=windows EventCode=4624 LogonType=3 TargetUserName="*operator*" OR TargetUserName="*canary*"
+| stats count by Source_Network_Address, TargetUserName, WorkstationName

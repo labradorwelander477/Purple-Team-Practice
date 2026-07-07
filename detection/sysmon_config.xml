@@ -1,0 +1,38 @@
+<Sysmon schemaversion="4.81">
+  <!-- Purple-Team Exercise PT-2026-007 — hardened config -->
+  <HashAlgorithms>md5,sha256,IMPHASH</HashAlgorithms>
+  <EventFiltering>
+    <!-- Process creation: full command-line, parent tracking -->
+    <ProcessCreate onmatch="include">
+      <Rule groupRelation="and">
+        <Image condition="contains">\PurpleTeam\</Image>
+      </Rule>
+    </ProcessCreate>
+    <!-- Network connections: log all outbound to canary domains -->
+    <NetworkConnect onmatch="include">
+      <Rule groupRelation="or">
+        <DestinationHostname condition="contains">purple-team-canary</DestinationHostname>
+      </Rule>
+    </NetworkConnect>
+    <!-- File create: log all writes to canary paths -->
+    <FileCreate onmatch="include">
+      <Rule groupRelation="or">
+        <TargetFilename condition="contains">\PurpleTeam\</TargetFilename>
+        <TargetFilename condition="contains">purple-team-canary</TargetFilename>
+      </Rule>
+    </FileCreate>
+    <!-- Registry: log canary key writes -->
+    <RegistryEvent onmatch="include">
+      <Rule groupRelation="or">
+        <TargetObject condition="contains">\SOFTWARE\PurpleTeam\</TargetObject>
+      </Rule>
+    </RegistryEvent>
+    <!-- LSASS access: log all reads of lsass.exe for T1003 detection -->
+    <ProcessAccess onmatch="include">
+      <Rule groupRelation="and">
+        <TargetImage condition="end with">\lsass.exe</TargetImage>
+        <GrantedAccess condition="is any">0x1010,0x1410,0x1438,0x1439</GrantedAccess>
+      </Rule>
+    </ProcessAccess>
+  </EventFiltering>
+</Sysmon>

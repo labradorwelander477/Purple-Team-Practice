@@ -1,0 +1,4 @@
+# PT-2026-007 Evidence Integrity Log
+# Every artifact (signed authorization, operator log, canary file, captured screenshot,
+# final report) is hashed with SHA256 and logged here.
+# Format: <sha256>  <path>  <generated_by>  <timestamp>
